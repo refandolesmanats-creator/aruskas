@@ -6,6 +6,7 @@
   <title>ARUS KAS REFAN • Keuangan</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -153,7 +154,7 @@
       }
       nav > div > div:nth-child(2) {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         width: 100%;
         gap: 8px;
       }
@@ -231,6 +232,7 @@
         <button onclick="openModal('txModal')" class="btn-neon px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2">
           + Transaksi
         </button>
+        <button onclick="openReportModal()" class="px-4 py-2 rounded-full glass glass-hover text-sm font-medium flex items-center gap-2">📄 Laporan</button>
         <button onclick="signOutCashflow()" class="px-3 py-2 rounded-full glass glass-hover text-xs font-medium">Keluar</button>
       </div>
     </div>
@@ -492,6 +494,17 @@
     <div class="glass rounded-3xl p-6 w-full max-w-md relative max-h-[90vh] overflow-y-auto">
       <button onclick="closeModal('txDetailModal')" class="absolute top-4 right-4 text-white/50 hover:text-white text-xl">✕</button>
       <div id="txDetailContent"></div>
+    </div>
+  </div>
+
+  <div id="reportModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="glass rounded-3xl p-6 w-full max-w-md relative">
+      <button onclick="closeModal('reportModal')" class="absolute top-4 right-4 text-white/50 hover:text-white text-xl">✕</button>
+      <h3 class="text-xl font-bold mb-2 gradient-text">Laporan Keuangan Bulanan</h3>
+      <p class="text-sm text-white/55 mb-5">Unduh PDF ringkasan dan rincian transaksi seperti rekening koran digital.</p>
+      <label class="text-sm text-white/60 mb-1 block">Pilih bulan laporan</label>
+      <input id="reportMonth" type="month" class="w-full rounded-xl px-4 py-3 text-white" />
+      <button onclick="exportMonthlyReport()" class="btn-neon w-full py-3 rounded-xl font-semibold mt-5">⬇️ Download PDF</button>
     </div>
   </div>
 
@@ -1666,6 +1679,121 @@ const formatRp = (n) => 'Rp ' + Math.round(Math.abs(n)).toLocaleString('id-ID');
       document.getElementById('bankBalanceLabel').textContent = 'Saldo Awal (Rp)';
       document.getElementById('bankSubmitButton').textContent = 'Tambah Rekening';
       refreshAll();
+    }
+
+    // ========== LAPORAN PDF BULANAN ==========
+    function openReportModal() {
+      const input = document.getElementById('reportMonth');
+      if (input && !input.value) input.value = new Date().toISOString().slice(0, 7);
+      openModal('reportModal');
+    }
+
+    function pdfText(value, max = 42) {
+      const text = String(value ?? '-').replace(/[\n\r]+/g, ' ').replace(/[^\x20-\x7E]/g, '');
+      return text.length > max ? text.slice(0, max - 1) + '…' : text;
+    }
+
+    function exportMonthlyReport() {
+      const month = document.getElementById('reportMonth').value;
+      if (!month) return alert('Pilih bulan laporan terlebih dahulu.');
+      if (!window.jspdf?.jsPDF) return alert('Generator PDF belum siap. Pastikan koneksi internet aktif lalu coba lagi.');
+
+      const [year, monthNumber] = month.split('-').map(Number);
+      const startDate = `${month}-01`;
+      const endDate = new Date(year, monthNumber, 0).toISOString().slice(0, 10);
+      const periodTransactions = transactions
+        .filter(t => t.date >= startDate && t.date <= endDate)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const beforeTransactions = transactions.filter(t => t.date < startDate);
+      const opening = Object.values(openingBalances).reduce((sum, value) => sum + Number(value || 0), 0)
+        + beforeTransactions.reduce((sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount), 0);
+      const income = periodTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
+      const expense = periodTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
+      const closing = opening + income - expense;
+      const monthLabel = new Date(year, monthNumber - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 15;
+      let y = 18;
+
+      const addPage = () => { doc.addPage(); y = 18; };
+      const ensure = (space) => { if (y + space > pageHeight - 16) addPage(); };
+      const money = n => `Rp ${Math.abs(Number(n || 0)).toLocaleString('id-ID')}`;
+      const drawSummary = (label, value, color) => {
+        doc.setFillColor(247, 248, 252);
+        doc.roundedRect(margin, y, 86, 19, 3, 3, 'F');
+        doc.setFontSize(8); doc.setTextColor(100, 108, 125); doc.text(label, margin + 4, y + 7);
+        doc.setFontSize(11); doc.setTextColor(...color); doc.text(value, margin + 4, y + 14);
+      };
+
+      doc.setFillColor(25, 12, 42);
+      doc.rect(0, 0, pageWidth, 40, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
+      doc.text('ARUS KAS REFAN', margin, 18);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(225, 212, 255);
+      doc.text('Laporan Keuangan Bulanan', margin, 25);
+      doc.text(`Periode: ${monthLabel}`, margin, 32);
+      doc.setTextColor(40, 40, 48); y = 50;
+
+      drawSummary('Saldo awal periode', money(opening), [0, 122, 180]);
+      drawSummary('Saldo akhir periode', money(closing), [0, 112, 92]);
+      y += 24;
+      drawSummary('Total pemasukan', money(income), [18, 128, 48]);
+      drawSummary('Total pengeluaran', money(expense), [194, 24, 91]);
+      y += 29;
+
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(35, 38, 48);
+      doc.text('Ringkasan Pengeluaran per Kategori', margin, y); y += 7;
+      const categories = {};
+      periodTransactions.filter(t => t.type === 'expense').forEach(t => { categories[t.category] = (categories[t.category] || 0) + t.amount; });
+      const categoryRows = Object.entries(categories).sort((a, b) => b[1] - a[1]);
+      if (!categoryRows.length) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110, 110, 120); doc.text('Tidak ada pengeluaran pada periode ini.', margin, y); y += 8;
+      } else {
+        categoryRows.forEach(([name, amount]) => {
+          ensure(7); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(70, 72, 82);
+          doc.text(pdfText(name, 45), margin, y); doc.setFont('helvetica', 'bold'); doc.setTextColor(194, 24, 91);
+          doc.text(money(amount), pageWidth - margin, y, { align: 'right' }); y += 6;
+        });
+      }
+      y += 5; ensure(18);
+
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(35, 38, 48);
+      doc.text('Rincian Transaksi', margin, y); y += 7;
+      doc.setFillColor(37, 25, 54); doc.rect(margin, y, pageWidth - margin * 2, 7, 'F');
+      doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
+      doc.text('TANGGAL', margin + 3, y + 4.6); doc.text('KATEGORI / CATATAN', margin + 28, y + 4.6); doc.text('REKENING', margin + 102, y + 4.6); doc.text('NOMINAL', pageWidth - margin - 3, y + 4.6, { align: 'right' });
+      y += 7;
+      if (!periodTransactions.length) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110, 110, 120); doc.text('Tidak ada transaksi pada periode ini.', margin + 3, y + 7);
+      } else {
+        periodTransactions.forEach((tx, index) => {
+          ensure(9);
+          if (y === 18) {
+            doc.setFillColor(37, 25, 54); doc.rect(margin, y, pageWidth - margin * 2, 7, 'F');
+            doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
+            doc.text('TANGGAL', margin + 3, y + 4.6); doc.text('KATEGORI / CATATAN', margin + 28, y + 4.6); doc.text('REKENING', margin + 102, y + 4.6); doc.text('NOMINAL', pageWidth - margin - 3, y + 4.6, { align: 'right' }); y += 7;
+          }
+          if (index % 2 === 0) { doc.setFillColor(247, 248, 252); doc.rect(margin, y, pageWidth - margin * 2, 8, 'F'); }
+          const bank = banks.find(b => b.id === tx.bankId);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(72, 75, 85);
+          doc.text(pdfText(tx.date, 12), margin + 3, y + 5);
+          doc.text(pdfText(`${tx.category}${tx.note ? ' - ' + tx.note : ''}`, 40), margin + 28, y + 5);
+          doc.text(pdfText(bank?.name || '-', 17), margin + 102, y + 5);
+          doc.setFont('helvetica', 'bold'); doc.setTextColor(...(tx.type === 'income' ? [18, 128, 48] : [194, 24, 91]));
+          doc.text(`${tx.type === 'income' ? '+' : '-'}${money(tx.amount)}`, pageWidth - margin - 3, y + 5, { align: 'right' });
+          y += 8;
+        });
+      }
+      const pages = doc.getNumberOfPages();
+      for (let page = 1; page <= pages; page++) {
+        doc.setPage(page); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(125, 125, 135);
+        doc.text(`ARUS KAS REFAN • ${monthLabel} • Halaman ${page}/${pages}`, pageWidth / 2, pageHeight - 8, { align: 'center' });
+      }
+      doc.save(`Laporan-ARUS-KAS-REFAN-${month}.pdf`);
+      closeModal('reportModal');
     }
 
     // ========== INIT ==========
