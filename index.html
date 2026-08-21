@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ALUR KAS REFAN • Keuangan & Investasi</title>
+  <title>ARUS KAS REFAN • Keuangan</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -133,6 +133,54 @@
     .from-neon-purple { --tw-gradient-from: #b026ff; }
     .to-neon-pink { --tw-gradient-to: #ff2d95; }
     #authScreen { background: radial-gradient(ellipse at 25% 20%, rgba(176,38,255,.25), transparent 48%), #090910; }
+
+    /* Tampilan HP: header dan angka ringkasan tidak keluar layar */
+    @media (max-width: 640px) {
+      nav > div {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+      }
+      nav > div > div:first-child {
+        min-width: 0;
+      }
+      nav > div > div:first-child h1 {
+        font-size: 1.05rem;
+        line-height: 1.2;
+        white-space: nowrap;
+      }
+      nav > div > div:nth-child(2) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        width: 100%;
+        gap: 8px;
+      }
+      nav > div > div:nth-child(2) button {
+        min-width: 0;
+        justify-content: center;
+        padding-left: .65rem;
+        padding-right: .65rem;
+        white-space: nowrap;
+      }
+      #totalBalance, #totalIncome, #totalExpense, #netCashflow {
+        font-size: 1.1rem !important;
+        line-height: 1.35;
+        letter-spacing: -.035em;
+        white-space: nowrap;
+      }
+      #cashflowPage > section:nth-child(2) > div:first-child {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      #cashflowPage > section:nth-child(2) > div:first-child h3 {
+        width: 100%;
+      }
+      #cashflowPage > section:nth-child(2) > div:first-child button {
+        width: 100%;
+      }
+    }
   </style>
 </head>
 <body class="text-white font-sans antialiased">
@@ -140,15 +188,29 @@
   <div id="authScreen" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
     <div class="glass rounded-3xl p-7 w-full max-w-md">
       <div class="w-12 h-12 rounded-2xl btn-neon flex items-center justify-center text-xl mb-5">💸</div>
-      <h1 class="text-2xl font-bold gradient-text">ALUR KAS REFAN</h1>
+      <h1 class="text-2xl font-bold gradient-text">ARUS KAS REFAN</h1>
       <p class="text-sm text-white/55 mt-2">Masuk agar data cashflow tersimpan aman dan sinkron di HP maupun laptop.</p>
       <form id="authForm" class="space-y-4 mt-6" onsubmit="signInCashflow(event)">
         <input id="authEmail" type="email" required placeholder="Email" class="w-full rounded-xl px-4 py-3 text-white" />
         <input id="authPassword" type="password" required minlength="8" placeholder="Password (minimal 8 karakter)" class="w-full rounded-xl px-4 py-3 text-white" />
         <button id="loginButton" type="submit" class="btn-neon w-full rounded-xl py-3 font-bold">Masuk</button>
       </form>
-      <button onclick="signUpCashflow()" class="w-full mt-3 text-sm text-neon-cyan hover:underline">Belum punya akun? Daftar</button>
-      <p id="authMessage" class="text-xs text-white/50 text-center mt-4"></p>
+      <p class="text-xs text-white/40 text-center mt-4">Akses pribadi. Pendaftaran akun dinonaktifkan.</p>
+      <p id="authMessage" class="text-xs text-white/50 text-center mt-2"></p>
+    </div>
+  </div>
+
+  <div id="pinScreen" class="hidden fixed inset-0 z-[101] items-center justify-center p-4" style="background: radial-gradient(ellipse at 75% 15%, rgba(0,240,255,.16), transparent 46%), #090910;">
+    <div class="glass rounded-3xl p-7 w-full max-w-md">
+      <div class="w-12 h-12 rounded-2xl bg-neon-cyan/20 flex items-center justify-center text-xl mb-5">🔐</div>
+      <h2 id="pinTitle" class="text-2xl font-bold gradient-text">Masukkan PIN</h2>
+      <p id="pinDescription" class="text-sm text-white/55 mt-2">Masukkan PIN 6 digit untuk membuka data kamu.</p>
+      <form class="space-y-4 mt-6" onsubmit="unlockWithPin(event)">
+        <input id="appPin" type="password" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" pattern="[0-9]{6}" required placeholder="PIN 6 digit" class="w-full rounded-xl px-4 py-3 text-center tracking-[.5em] text-lg text-white" />
+        <input id="appPinConfirm" type="password" inputmode="numeric" autocomplete="off" minlength="6" maxlength="6" pattern="[0-9]{6}" required placeholder="Ulangi PIN 6 digit" class="hidden w-full rounded-xl px-4 py-3 text-center tracking-[.5em] text-lg text-white" />
+        <button type="submit" class="btn-neon w-full rounded-xl py-3 font-bold">Buka ARUS KAS REFAN</button>
+      </form>
+      <p id="pinMessage" class="text-xs text-white/50 text-center mt-4"></p>
     </div>
   </div>
 
@@ -160,7 +222,7 @@
           💸
         </div>
         <div>
-          <h1 class="font-bold text-lg gradient-text">ALUR KAS REFAN</h1>
+          <h1 class="font-bold text-lg gradient-text">ARUS KAS REFAN</h1>
           <p class="text-xs text-white/50">Dompet Digital Modern</p>
         </div>
       </div>
@@ -473,6 +535,8 @@
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_rdKkQdwYeo3IeaLm2kAlZg_dgi84QDT';
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
     let currentUser = null;
+    let appPinHash = null;
+    let pinUnlocked = false;
 
     function setAuthMessage(text, error = false) {
       const el = document.getElementById('authMessage');
@@ -480,10 +544,57 @@
       el.className = `text-xs text-center mt-4 ${error ? 'text-neon-pink' : 'text-white/50'}`;
     }
     function showAuthScreen() { document.getElementById('authScreen').classList.remove('hidden'); }
+    function setPinMessage(text, error = false) {
+      const el = document.getElementById('pinMessage');
+      el.textContent = text || '';
+      el.className = `text-xs text-center mt-4 ${error ? 'text-neon-pink' : 'text-white/50'}`;
+    }
+    async function hashPin(pin) {
+      const bytes = new TextEncoder().encode(`${currentUser.id}:${pin}`);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, '0')).join('');
+    }
+    function showPinScreen() {
+      const isSetup = !appPinHash;
+      document.getElementById('pinTitle').textContent = isSetup ? 'Buat PIN Pribadi' : 'Masukkan PIN';
+      document.getElementById('pinDescription').textContent = isSetup
+        ? 'Buat PIN 6 digit. PIN ini akan diminta setiap kali aplikasi dibuka.'
+        : 'Masukkan PIN 6 digit untuk membuka data kamu.';
+      document.getElementById('appPinConfirm').classList.toggle('hidden', !isSetup);
+      document.getElementById('appPinConfirm').required = isSetup;
+      document.getElementById('appPin').value = '';
+      document.getElementById('appPinConfirm').value = '';
+      setPinMessage('');
+      const screen = document.getElementById('pinScreen');
+      screen.classList.remove('hidden');
+      screen.classList.add('flex');
+      setTimeout(() => document.getElementById('appPin').focus(), 50);
+    }
+    async function unlockWithPin(event) {
+      event.preventDefault();
+      const pin = document.getElementById('appPin').value;
+      const confirmPin = document.getElementById('appPinConfirm').value;
+      const isNewPin = !appPinHash;
+      if (!/^\d{6}$/.test(pin)) return setPinMessage('PIN harus tepat 6 angka.', true);
+      if (!appPinHash && pin !== confirmPin) return setPinMessage('PIN dan ulangi PIN belum sama.', true);
+      const pinHash = await hashPin(pin);
+      if (appPinHash && pinHash !== appPinHash) return setPinMessage('PIN salah. Coba lagi.', true);
+      appPinHash = pinHash;
+      pinUnlocked = true;
+      const screen = document.getElementById('pinScreen');
+      screen.classList.add('hidden');
+      screen.classList.remove('flex');
+      await window.loadCloudState?.();
+      if (isNewPin) window.saveCloudState?.();
+    }
     async function finishLogin(user) {
       currentUser = user;
       document.getElementById('authScreen').classList.add('hidden');
-      if (window.loadCloudState) await window.loadCloudState();
+      pinUnlocked = false;
+      const { data, error } = await supabaseClient.from('cashflow_state').select('state').eq('user_id', currentUser.id).maybeSingle();
+      if (error) return setAuthMessage('Gagal memeriksa keamanan akun. Coba lagi.', true);
+      appPinHash = data?.state?.pinHash || null;
+      showPinScreen();
     }
     async function signInCashflow(event) {
       event.preventDefault();
@@ -494,19 +605,11 @@
       if (error) return setAuthMessage(error.message, true);
       await finishLogin(data.user);
     }
-    async function signUpCashflow() {
-      const email = document.getElementById('authEmail').value.trim();
-      const password = document.getElementById('authPassword').value;
-      if (!email || password.length < 8) return setAuthMessage('Isi email dan password minimal 8 karakter.', true);
-      setAuthMessage('Membuat akun…');
-      const { data, error } = await supabaseClient.auth.signUp({ email, password });
-      if (error) return setAuthMessage(error.message, true);
-      if (data.session) return finishLogin(data.user);
-      setAuthMessage('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.');
-    }
     async function signOutCashflow() {
       await supabaseClient.auth.signOut();
       currentUser = null;
+      appPinHash = null;
+      pinUnlocked = false;
       showAuthScreen();
     }
     window.addEventListener('load', async () => {
@@ -1103,17 +1206,17 @@ const formatRp = (n) => 'Rp ' + Math.round(Math.abs(n)).toLocaleString('id-ID');
 
     let cloudSaveTimer = null;
     window.saveCloudState = () => {
-      if (!currentUser) return;
+      if (!currentUser || !pinUnlocked) return;
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer = setTimeout(async () => {
-        const state = { banks, transactions, openingBalances };
+        const state = { banks, transactions, openingBalances, pinHash: appPinHash };
         const { error } = await supabaseClient.from('cashflow_state').upsert({ user_id: currentUser.id, state, updated_at: new Date().toISOString() });
         if (error) console.error('Supabase sync error:', error.message);
       }, 500);
     };
 
     window.loadCloudState = async () => {
-      if (!currentUser) return;
+      if (!currentUser || !pinUnlocked) return;
       const { data, error } = await supabaseClient
         .from('cashflow_state')
         .select('state')
@@ -1124,6 +1227,7 @@ const formatRp = (n) => 'Rp ' + Math.round(Math.abs(n)).toLocaleString('id-ID');
         banks = data.state.banks || [];
         transactions = data.state.transactions || [];
         openingBalances = data.state.openingBalances || {};
+        appPinHash = data.state.pinHash || appPinHash;
       } else {
         window.saveCloudState();
       }
